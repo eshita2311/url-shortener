@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>URL Shortener</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Floating animated circles -->
+  <div class="float1"></div>
+  <div class="float2"></div>
+
+  <!-- Floating particle canvas -->
+  <canvas id="particles"></canvas>
+
+  <div class="container">
+    <h1>✨ URL Shortener</h1>
+    <p>Paste a long URL below to create a short shareable link</p>
+
+    <input type="text" id="urlInput" placeholder="https://example.com/very/long/url..." />
+    <button onclick="shorten()">Generate Short Link</button>
+
+    <!-- Loading -->
+    <div id="loading" class="loader hidden"></div>
+
+    <!-- Success Popup -->
+    <div id="popup" class="popup hidden">
+      ✔ Link Shortened Successfully!
+    </div>
+
+    <div id="result"></div>
+
+    <!-- History -->
+    <h3 class="history-title">History (Last 5)</h3>
+    <ul id="historyList"></ul>
+  </div>
+
+  <script>
+    function loadHistory() {
+      let history = JSON.parse(localStorage.getItem("history") || "[]");
+      const list = document.getElementById("historyList");
+      list.innerHTML = "";
+      history.forEach(item => {
+        list.innerHTML += `<li><a href="${item}" target="_blank">${item}</a></li>`;
+      });
+    }
+
+    async function shorten() {
+      const input = document.getElementById("urlInput");
+      const longUrl = input.value.trim();
+      if (!longUrl) return alert("Please enter a URL");
+
+      document.getElementById("loading").classList.remove("hidden");
+
+      const res = await fetch("/api/shorten", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ longUrl })
+      });
+
+      const data = await res.json();
+      document.getElementById("loading").classList.add("hidden");
+
+      // Success popup animation
+      const popup = document.getElementById("popup");
+      popup.classList.remove("hidden");
+      popup.classList.add("show");
+      setTimeout(() => popup.classList.add("hidden"), 2000);
+
+      // Display result
+      let link = data.shortUrl;
+      document.getElementById("result").innerHTML = `
+        <span>Short Link Generated 👇</span><br>
+        <a id="short" href="${link}" target="_blank">${link}</a>
+        <button class="copy" onclick="copy()">Copy</button>
+      `;
+
+      // Save to history
+      let history = JSON.parse(localStorage.getItem("history") || "[]");
+      history.unshift(link);
+      localStorage.setItem("history", JSON.stringify(history.slice(0, 5)));
+      loadHistory();
+    }
+
+    function copy() {
+      navigator.clipboard.writeText(document.getElementById("short").innerText);
+      alert("Copied to clipboard 📋");
+    }
+
+    loadHistory();
+
+    // Floating particle effect
+    const canvas = document.getElementById("particles");
+    const ctx = canvas.getContext("2d");
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    const particles = [];
+
+    for (let i = 0; i < 40; i++) {
+      particles.push({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        radius: Math.random() * 3 + 1,
+        dx: (Math.random() - 0.5) * 0.6,
+        dy: (Math.random() - 0.5) * 0.6,
+      });
+    }
+
+    function animate() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      particles.forEach(p => {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(255,255,255,0.4)";
+        ctx.fill();
+        p.x += p.dx;
+        p.y += p.dy;
+        if (p.x < 0 || p.x > canvas.width) p.dx *= -1;
+        if (p.y < 0 || p.y > canvas.height) p.dy *= -1;
+      });
+      requestAnimationFrame(animate);
+    }
+    animate();
+
+    window.addEventListener("resize", () => {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    });
+  </script>
+</body>
+</html>
